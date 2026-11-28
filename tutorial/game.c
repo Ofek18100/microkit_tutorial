@@ -8,10 +8,6 @@ uintptr_t uart_base_vaddr;
 
 #define UART_IRQ_CH 0
 #define WORDLE_SERVER_CH 1
-#define WORDLE_SERVER_TCB_SLOT 1
-#define GAME_TCB_SLOT 2
-#define GAME_PRIORITY 254
-#define WORDLE_SERVER_PRIORITY 102
 
 #define RHR_MASK 0b111111111
 #define UARTDR 0x000
@@ -81,36 +77,20 @@ static void uart_put_str(const char *str) {
     }
 }
 
-static void set_priorities(void) {
-    seL4_CPtr wordle_tcb = microkit_cspace_root_slot_to_cptr(WORDLE_SERVER_TCB_SLOT);
-    seL4_CPtr game_tcb = microkit_cspace_root_slot_to_cptr(GAME_TCB_SLOT);
-
-    seL4_Error err = seL4_TCB_SetPriority(game_tcb, wordle_tcb, GAME_PRIORITY);
-    if (err != seL4_NoError) {
-        printf("GAME|ERROR: raising own priority failed: %d\n", err);
-    }
-
-    err = seL4_TCB_SetPriority(wordle_tcb, game_tcb, WORDLE_SERVER_PRIORITY);
-    if (err != seL4_NoError) {
-        printf("GAME|ERROR: lowering wordle_server priority failed: %d\n", err);
-    }
-}
-
 static void wordle_server_check(void) {
     for (int i = 0; i < WORD_LENGTH; i++) {
-        seL4_SetMR(i, table[curr_row][i].ch);
+        microkit_mr_set(i, table[curr_row][i].ch);
     }
 
-    seL4_MessageInfo_t reply = seL4_Call(BASE_ENDPOINT_CAP + WORDLE_SERVER_CH,
-                                         seL4_MessageInfo_new(0, 0, 0, WORD_LENGTH));
+    microkit_msginfo reply = microkit_ppcall(WORDLE_SERVER_CH, microkit_msginfo_new(0, WORD_LENGTH));
 
-    if (seL4_MessageInfo_get_length(reply) != WORD_LENGTH) {
-        printf("GAME|ERROR: unexpected reply length %lu\n", seL4_MessageInfo_get_length(reply));
+    if (microkit_msginfo_get_count(reply) != WORD_LENGTH) {
+        printf("GAME|ERROR: unexpected reply length %lu\n", microkit_msginfo_get_count(reply));
         return;
     }
 
     for (int i = 0; i < WORD_LENGTH; i++) {
-        table[curr_row][i].state = seL4_GetMR(i);
+        table[curr_row][i].state = microkit_mr_get(i);
     }
 }
 
@@ -190,7 +170,6 @@ static void add_char_to_table(int c) {
 }
 
 void init(void) {
-    set_priorities();
     uart_init();
     uart_put_str("GAME: starting\n");
     uart_put_str("Welcome to the Wordle client!\n");

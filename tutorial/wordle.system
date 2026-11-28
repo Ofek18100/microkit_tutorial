@@ -16,10 +16,6 @@
         <map mr="uart" vaddr="0x4000000" perms="rw" cached="false"
             setvar_vaddr="uart_base_vaddr" />
         <irq id="0" irq="33" />
-        <cspace>
-            <cap_tcb slot="1" pd="wordle_server" />
-            <cap_tcb slot="2" pd="game" />
-        </cspace>
     </protection_domain>
 
     <channel>
