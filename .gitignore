@@ -4,3 +4,5 @@ build/
 *.zip
 *.tar.gz
 
+*.swp
+compile_flags.txt
